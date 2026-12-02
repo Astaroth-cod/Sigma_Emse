@@ -52,6 +52,14 @@ def operador_panel_view(request):
 
 
 @login_required
+def reportes_lista_view(request):
+    reportes = ReporteEntrega.objects.select_related('equipo', 'contrato', 'operador').all()
+    if request.user.rol == 'operador':
+        reportes = reportes.filter(contrato__in=request.user.contratos.all())
+    return render(request, 'operaciones/reportes_lista.html', {'reportes': reportes[:100]})
+
+
+@login_required
 def reporte_nuevo_view(request):
     equipo_id = request.GET.get('equipo')
     initial = {}
@@ -88,9 +96,10 @@ def reporte_nuevo_view(request):
 
     return render(request, 'operaciones/reporte_form.html', {'form': form})
 
+
 @login_required
 def alertas_lista_view(request):
-    if request.user.rol == 'bodega':
+    if request.user.rol == 'bodega' and not request.user.is_superuser:
         alertas = AlertaOperativa.objects.none()
     else:
         alertas = AlertaOperativa.objects.select_related('equipo', 'equipo__contrato_actual').all()
@@ -287,14 +296,6 @@ def ot_cerrar_view(request, pk):
         except (ValidationError, PermissionDenied) as exc:
             messages.error(request, exc.message if hasattr(exc, 'message') else str(exc))
     return redirect('operaciones:ot_detalle', pk=ot.id)
-
-
-@login_required
-def alertas_lista_view(request):
-    alertas = AlertaOperativa.objects.select_related('equipo', 'equipo__contrato_actual').all()
-    if request.user.rol == 'operador':
-        alertas = alertas.filter(equipo__contrato_actual__in=request.user.contratos.all())
-    return render(request, 'operaciones/alertas_lista.html', {'alertas': alertas[:60]})
 
 
 @login_required

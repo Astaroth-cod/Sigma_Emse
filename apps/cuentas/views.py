@@ -31,7 +31,6 @@ def login_view(request):
     if request.method == 'POST' and form.is_valid():
         user = form.get_user()
         login(request, user)
-        # Registra el inicio de sesión en la pista de auditoría inmutable (RN-02)
         AuditoriaLog.objects.create(
             usuario=user,
             nombre_usuario=user.username,
@@ -54,7 +53,6 @@ def login_view(request):
 @login_required
 def logout_view(request):
     user = request.user
-    # Registra el cierre de sesión antes de invalidar la sesión (RN-02)
     AuditoriaLog.objects.create(
         usuario=user,
         nombre_usuario=user.username,
@@ -79,7 +77,6 @@ def recuperar_password_view(request):
             is_active=True,
         ).first()
         if usuario:
-            # Dispara el Evento 8 de seguridad de cuenta y registra auditoría
             NotificacionService.evento_8_seguridad_cuenta(
                 usuario=usuario,
                 tipo_evento='Solicitud de recuperación de contraseña',
@@ -95,7 +92,6 @@ def recuperar_password_view(request):
                 valor_previo='-',
                 valor_nuevo=f"Correo enviado a {usuario.email}",
             )
-        # Mensaje neutro para no revelar si un correo existe o no (buena práctica de seguridad)
         messages.success(
             request,
             "Si el usuario o correo existe en SIGMA EMSE, se ha enviado un aviso de recuperación al Buzón de Correos."
@@ -110,7 +106,6 @@ def perfil_view(request):
     form = CambiarPasswordForm(user=request.user, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.save()
-        # Mantiene la sesión activa tras cambiar la contraseña
         update_session_auth_hash(request, user)
         AuditoriaLog.objects.create(
             usuario=user,
@@ -122,7 +117,6 @@ def perfil_view(request):
             valor_previo='********',
             valor_nuevo='Contraseña actualizada por el titular',
         )
-        # Dispara el Evento 8 confirmando el cambio de clave al correo del usuario
         NotificacionService.evento_8_seguridad_cuenta(
             usuario=user,
             tipo_evento='Confirmación de cambio de contraseña',
@@ -133,21 +127,18 @@ def perfil_view(request):
 
     return render(request, 'cuentas/perfil.html', {'form': form})
 
-
 def _queryset_usuarios_visibles(user_actual):
-    # Oculta cuentas master / superusuario cuando consulta un usuario con rol administración normal
+    # Oculta el superusuario master ante cualquier usuario que no sea superusuario
     qs = Usuario.objects.prefetch_related('contratos').all()
     if not user_actual.is_superuser:
         qs = qs.exclude(
-            Q(is_superuser=True) | Q(username__iexact='master') | Q(rol__iexact='master')
+            Q(is_superuser=True) | Q(username__iexact='master') | Q(first_name__iexact='master')
         )
     return qs
-
 
 @login_required
 @rol_requerido('administracion')
 def lista_usuarios_view(request):
-    # Exclusivo para Administración (RN-01)
     usuarios = _queryset_usuarios_visibles(request.user)
     return render(request, 'cuentas/usuarios_lista.html', {'usuarios': usuarios})
 
@@ -158,10 +149,10 @@ def crear_usuario_view(request):
     form = UsuarioCrearForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         usuario = form.save(commit=False)
-        usuario.set_password(form.cleaned_data['password'])  # Hashea la contraseña antes de guardar
-        usuario.is_staff = (usuario.rol == 'administracion')
+        usuario.set_password(form.cleaned_data['password'])
+        usuario.is_staff = usuario.is_superuser
         usuario.save()
-        form.save_m2m()  # Guarda la relación ManyToMany con los contratos asignados
+        form.save_m2m()
 
         AuditoriaLog.objects.create(
             usuario=request.user,
@@ -191,7 +182,7 @@ def editar_usuario_view(request, pk):
     form = UsuarioEditarForm(request.POST or None, instance=usuario)
     if request.method == 'POST' and form.is_valid():
         usuario = form.save(commit=False)
-        usuario.is_staff = (usuario.rol == 'administracion')
+        usuario.is_staff = usuario.is_superuser
         usuario.save()
         form.save_m2m()
 
