@@ -1,0 +1,142 @@
+
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Dashboard Ejecutivo | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-0">Panel de Control Operativo EMSE S.A.</h3>
+    <small class="text-muted">Concepción - Talcahuano | Actualizado: {{ ahora_chile|date:"d-m-Y H:i" }}</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'operaciones:reporte_nuevo' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-circle me-1"></i>Nuevo Reporte Diario</a>
+    {% if user.rol in 'administracion,mantenimiento' %}
+    <a href="{% url 'operaciones:ot_crear' %}" class="btn btn-dark btn-sm"><i class="bi bi-wrench me-1"></i>Nueva OT</a>
+    {% endif %}
+    {# Botón Excel visible solo para roles con permiso financiero (RN-05) #}
+    {% if mostrar_costos %}
+    <a href="{% url 'operaciones:exportar_excel' %}" class="btn btn-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Exportar Excel</a>
+    {% endif %}
+  </div>
+</div>
+
+{# Fila de 6 tarjetas KPI de estado en tiempo real de la maquinaria #}
+<div class="row g-3 mb-4">
+  <div class="col-md-2">
+    <div class="card card-kpi p-3">
+      <small class="text-muted">Flota Activa</small>
+      <h2 class="fw-bold mb-0">{{ total_equipos }}</h2>
+      <small class="text-success">Disponibilidad: {{ tasa_disponibilidad }}%</small>
+    </div>
+  </div>
+  <div class="col-md-2">
+    <div class="card card-kpi p-3 border-start border-4 border-success">
+      <small class="text-muted">Disponibles</small>
+      <h2 class="fw-bold text-success mb-0">{{ disponibles }}</h2>
+      <small class="text-muted">Listos para faena</small>
+    </div>
+  </div>
+  <div class="col-md-2">
+    <div class="card card-kpi p-3 border-start border-4 border-primary">
+      <small class="text-muted">En Operación</small>
+      <h2 class="fw-bold text-primary mb-0">{{ en_operacion }}</h2>
+      <small class="text-muted">Asignados en contrato</small>
+    </div>
+  </div>
+  <div class="col-md-2">
+    <div class="card card-kpi p-3 border-start border-4 border-warning">
+      <small class="text-muted">En Mantención</small>
+      <h2 class="fw-bold text-warning mb-0">{{ en_mantencion }}</h2>
+      <small class="text-muted">OT abierta en taller</small>
+    </div>
+  </div>
+  <div class="col-md-2">
+    <div class="card card-kpi p-3 border-start border-4 border-danger">
+      <small class="text-muted">Bloqueados HSEQ</small>
+      <h2 class="fw-bold text-danger mb-0">{{ bloqueados }}</h2>
+      <small class="text-muted">Doc. vencida/pendiente</small>
+    </div>
+  </div>
+  <div class="col-md-2">
+    <div class="card card-kpi p-3 border-start border-4 border-dark">
+      <small class="text-muted">Costo OTs Acumulado</small>
+      {# RN-05: Protege confidencialidad de costos para roles no autorizados (ej. HSEQ) #}
+      {% if mostrar_costos %}
+      <h4 class="fw-bold mb-0">${{ costo_acumulado|floatformat:0|intcomma }}</h4>
+      <small class="text-muted">CLP (T1-T5)</small>
+      {% else %}
+      <h5 class="fw-bold text-muted mb-0">Reservado</h5>
+      <small class="text-muted">Restringido RN-05</small>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# Tablas resumen de Alertas Activas y Órdenes de Trabajo en curso #}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card card-sigma p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle text-danger me-2"></i>Alertas Operativas Activas</h5>
+        <a href="{% url 'operaciones:alertas_lista' %}" class="btn btn-outline-secondary btn-sm">Ver todas</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Equipo</th>
+              <th>Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for al in alertas %}
+            <tr>
+              <td><span class="badge bg-danger">{{ al.get_tipo_display }}</span></td>
+              <td><a href="{% url 'flota:equipo_detalle' al.equipo.id %}" class="code-mono">{{ al.equipo.codigo_interno }}</a></td>
+              <td class="small">{{ al.titulo }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-3">Sin alertas críticas pendientes.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card card-sigma p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-wrench-adjustable text-warning me-2"></i>Órdenes de Trabajo Abiertas</h5>
+        <a href="{% url 'operaciones:ots_lista' %}" class="btn btn-outline-secondary btn-sm">Gestionar OTs</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>N° OT</th>
+              <th>Equipo</th>
+              <th>Contrato</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ot in ots_abiertas %}
+            <tr>
+              <td><a href="{% url 'operaciones:ot_detalle' ot.id %}" class="code-mono">{{ ot.numero }}</a></td>
+              <td>{{ ot.equipo.codigo_interno }} ({{ ot.equipo.patente }})</td>
+              <td>{{ ot.contrato_imputado.codigo }}</td>
+              <td><span class="badge bg-warning text-dark">{{ ot.get_estado_display }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">No hay OTs abiertas actualmente.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

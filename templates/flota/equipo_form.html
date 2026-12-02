@@ -1,0 +1,29 @@
+
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card card-sigma p-4">
+      <h4 class="fw-bold mb-3">{{ titulo }}</h4>
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+          {% for field in form %}
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="d-flex justify-content-between mt-4">
+          <a href="{% url 'flota:equipos_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-dark">Guardar Equipo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

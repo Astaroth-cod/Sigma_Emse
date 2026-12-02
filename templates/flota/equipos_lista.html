@@ -1,0 +1,97 @@
+
+{% extends 'base.html' %}
+{% block title %}Flota de Maquinaria | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h3 class="fw-bold mb-0">Inventario de Flota y Maquinaria</h3>
+  {% if user.rol in 'administracion,mantenimiento' %}
+  <a href="{% url 'flota:equipo_crear' %}" class="btn btn-dark btn-sm"><i class="bi bi-plus-circle me-1"></i>Registrar Equipo</a>
+  {% endif %}
+</div>
+
+{# Mini-dashboard de conteo por estado: al hacer clic filtra directamente la categoría #}
+<div class="row g-2 mb-3">
+  {% for item in resumen_estados %}
+  <div class="col-6 col-md-4 col-lg-2">
+    <a href="?estado={{ item.codigo }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if contrato_filtro %}&contrato={{ contrato_filtro|urlencode }}{% endif %}"
+       class="card card-sigma p-2 text-decoration-none h-100 border-start border-4 {{ item.color_borde }} {% if estado_filtro == item.codigo %}bg-light shadow-sm ring-active{% endif %}">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="small fw-semibold text-muted">{{ item.titulo }}</span>
+        {% if estado_filtro == item.codigo %}
+        <span class="badge bg-dark" style="font-size: 0.65rem;">Activo</span>
+        {% endif %}
+      </div>
+      <div class="fs-4 fw-bold {{ item.color_texto }} mt-1">{{ item.total }}</div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+
+{# Barra de filtros GET #}
+<form method="get" class="card card-sigma p-3 mb-3">
+  <div class="row g-2">
+    <div class="col-md-4">
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Buscar por código, patente, marca o modelo...">
+    </div>
+    <div class="col-md-3">
+      <select name="estado" class="form-select form-select-sm">
+        <option value="">-- Todos los estados --</option>
+        {% for val, label in estados_choices %}
+        <option value="{{ val }}" {% if estado_filtro == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select name="contrato" class="form-select form-select-sm">
+        <option value="">-- Todos los contratos --</option>
+        {% for c in contratos %}
+        <option value="{{ c.id }}" {% if contrato_filtro == c.id|stringformat:"s" %}selected{% endif %}>{{ c.codigo }} - {{ c.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filtrar</button>
+      {% if q or estado_filtro or contrato_filtro %}
+      <a href="{% url 'flota:equipos_lista' %}" class="btn btn-outline-secondary btn-sm" title="Limpiar filtros">Limpiar</a>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+<div class="card card-sigma p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Patente</th>
+          <th>Tipo / Equipo</th>
+          <th>Lectura Actual</th>
+          <th>Contrato</th>
+          <th>Estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for eq in equipos %}
+        <tr>
+          <td class="code-mono">{{ eq.codigo_interno }}</td>
+          <td class="code-mono">{{ eq.patente }}</td>
+          <td>
+            <div class="fw-semibold">{{ eq.marca }} {{ eq.modelo }} ({{ eq.anio }})</div>
+            <small class="text-muted">{{ eq.tipo.nombre }}</small>
+          </td>
+          <td class="fw-semibold">{{ eq.lectura_actual }} {{ eq.unidad_uso }}</td>
+          <td>{% if eq.contrato_actual %}<span class="badge bg-light text-dark border">{{ eq.contrato_actual.codigo }}</span>{% else %}-{% endif %}</td>
+          <td><span class="badge {{ eq.badge_estado_css }}">{{ eq.get_estado_display }}</span></td>
+          <td><a href="{% url 'flota:equipo_detalle' eq.id %}" class="btn btn-outline-dark btn-sm">Hoja de Vida</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron equipos con los filtros seleccionados.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

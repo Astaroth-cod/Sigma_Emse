@@ -1,0 +1,21 @@
+
+{% extends 'base.html' %}
+{% block title %}Nuevo Contrato | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card card-sigma p-4">
+      <h4 class="fw-bold mb-3">Registrar Contrato Operativo</h4>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <div class="d-flex justify-content-between">
+          <a href="{% url 'flota:contratos_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-dark">Guardar Contrato</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

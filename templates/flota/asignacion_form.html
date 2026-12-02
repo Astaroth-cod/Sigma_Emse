@@ -1,0 +1,22 @@
+
+{% extends 'base.html' %}
+{% block title %}Asignar Equipo | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card card-sigma p-4">
+      <h4 class="fw-bold mb-1">Asignar Equipo a Contrato</h4>
+      <p class="text-muted small mb-3">Equipo: <strong>{{ equipo.codigo_interno }} ({{ equipo.patente }})</strong></p>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <div class="d-flex justify-content-between mt-3">
+          <a href="{% url 'flota:equipo_detalle' equipo.id %}" class="btn btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-success">Confirmar Asignación</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+
+{% extends 'base.html' %}
+{% block title %}Nuevo Reporte de Entrega | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card card-sigma p-4">
+      <h4 class="fw-bold mb-1">Registro Diario de Entrega de Equipo</h4>
+      <p class="text-muted small mb-3">Si reporta el equipo <strong>Con falla</strong>, se abrirá automáticamente una Orden de Trabajo Correctiva.</p>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <div class="d-flex justify-content-between mt-3">
+          <a href="{% url 'core:inicio' %}" class="btn btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-primary fw-semibold">Guardar Reporte Diario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

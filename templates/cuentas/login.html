@@ -1,0 +1,47 @@
+
+{% extends 'base.html' %}
+{% block title %}Iniciar Sesión | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 82vh;">
+  <div class="col-md-5 col-lg-4">
+    <div class="card card-sigma p-4 shadow">
+      <div class="text-center mb-4">
+        <span class="brand-badge fs-5">EMSE S.A.</span>
+        <h4 class="fw-bold mt-2 mb-1">SIGMA EMSE</h4>
+        <p class="text-muted small mb-0">Sistema Integrado de Gestión de Maquinaria y Activos</p>
+      </div>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger small">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ form.username.label }}</label>
+          {{ form.username }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ form.password.label }}</label>
+          {{ form.password }}
+        </div>
+        <button type="submit" class="btn btn-dark w-100 fw-semibold py-2">Ingresar al Sistema</button>
+      </form>
+
+      <div class="text-center mt-3">
+        <a href="{% url 'cuentas:recuperar_password' %}" class="small text-decoration-none">¿Olvidaste tu contraseña?</a>
+      </div>
+
+      <hr>
+      <div class="small text-muted">
+        <strong>Cuentas de demostración (seed_emse):</strong><br>
+        Admin: <code>admin</code> / <code>EmseAdmin2026!</code><br>
+        Operador: <code>operador.bio</code> / <code>EmseOper2026!</code><br>
+        Taller: <code>mantenimiento</code> / <code>EmseMant2026!</code><br>
+        Bodega: <code>bodega</code> / <code>EmseBod2026!</code><br>
+        HSEQ: <code>hseq</code> / <code>EmseHseq2026!</code>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

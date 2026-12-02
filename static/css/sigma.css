@@ -1,0 +1,66 @@
+/* ============================================================================
+   ARCHIVO: static/css/sigma.css
+   PROPÓSITO: Identidad visual corporativa de EMSE S.A. (paleta azul marino
+   industrial y ámbar seguridad, tarjetas KPI elevadas y tipografía monoespaciada
+   para RUTs, patentes y códigos de equipo/OT).
+   ============================================================================ */
+:root {
+  --emse-navy: #0f172a;
+  --emse-slate: #1e293b;
+  --emse-amber: #d97706;
+  --emse-amber-light: #fef3c7;
+  --emse-bg: #f1f5f9;
+}
+
+body {
+  background-color: var(--emse-bg);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #1e293b;
+}
+
+/* Barra de navegación superior con borde inferior ámbar institucional */
+.navbar-emse {
+  background: linear-gradient(90deg, var(--emse-navy) 0%, var(--emse-slate) 100%);
+  border-bottom: 3px solid var(--emse-amber);
+}
+
+.brand-badge {
+  background-color: var(--emse-amber);
+  color: #fff;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+
+/* Tarjetas de indicadores ejecutivos (KPI) con efecto sutil al pasar el cursor */
+.card-kpi {
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  transition: transform 0.15s ease;
+}
+
+.card-kpi:hover {
+  transform: translateY(-2px);
+}
+
+.card-sigma {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.table thead th {
+  background-color: #f8fafc;
+  color: #334155;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+/* Clase para resaltar códigos técnicos (GR-001, KCRW-12, OT-0001, RUT) */
+.code-mono {
+  font-family: Consolas, 'Courier New', monospace;
+  font-weight: 600;
+}

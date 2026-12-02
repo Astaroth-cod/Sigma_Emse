@@ -1,0 +1,43 @@
+
+{% extends 'base.html' %}
+{% block title %}Usuarios y Roles | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="fw-bold mb-0">Gestión de Usuarios y Roles (RBAC)</h3>
+  <a href="{% url 'cuentas:crear_usuario' %}" class="btn btn-dark btn-sm"><i class="bi bi-person-plus me-1"></i>Nuevo Usuario</a>
+</div>
+
+<div class="card card-sigma p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Usuario</th>
+          <th>Nombre Completo</th>
+          <th>RUT</th>
+          <th>Rol</th>
+          <th>Contratos Asignados</th>
+          <th>Estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in usuarios %}
+        <tr>
+          <td class="code-mono">{{ u.username }}</td>
+          <td>{{ u.nombre_completo }}</td>
+          <td class="code-mono">{{ u.rut }}</td>
+          <td><span class="badge bg-primary">{{ u.get_rol_display }}</span></td>
+          <td>
+            {% for c in u.contratos.all %}<span class="badge bg-light text-dark border">{{ c.codigo }}</span>{% empty %}-{% endfor %}
+          </td>
+          <td>{% if u.is_active %}<span class="badge bg-success">Activo</span>{% else %}<span class="badge bg-secondary">Inactivo</span>{% endif %}</td>
+          <td><a href="{% url 'cuentas:editar_usuario' u.id %}" class="btn btn-outline-dark btn-sm">Editar</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,124 @@
+
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}{{ ot.numero }} | Detalle Orden de Trabajo{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="fw-bold mb-0">{{ ot.numero }} · {{ ot.equipo.codigo_interno }} ({{ ot.equipo.patente }})</h3>
+    <small class="text-muted">Contrato: <strong>{{ ot.contrato_imputado }}</strong> | Tipo: {{ ot.get_tipo_display }}</small>
+  </div>
+  <span class="badge fs-6 {% if ot.estado == 'CERRADA' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ ot.get_estado_display }}</span>
+</div>
+
+{# Alerta RN-06: Bloquea cierre si desviación >15% y muestra botón de aprobación solo a Administración #}
+{% if puede_ver_costos and ot.requiere_aprobacion_sobrecosto %}
+<div class="alert alert-danger d-flex justify-content-between align-items-center">
+  <div>
+    <strong>Bloqueo por Sobrecosto (>15% - RN-06):</strong> El costo real (${{ ot.costo_total_real|floatformat:0|intcomma }}) supera en <strong>{{ ot.porcentaje_desviacion }}%</strong> el estimado (${{ ot.costo_estimado|floatformat:0|intcomma }}).
+  </div>
+  {% if user.rol == 'administracion' %}
+  <form method="post" action="{% url 'operaciones:ot_aprobar_sobrecosto' ot.id %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-dark btn-sm">Aprobar Sobrecosto (Administración)</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="row g-4">
+  {# Columna izquierda: Diagnóstico, avance de estado y cierre técnico #}
+  <div class="col-lg-5">
+    <div class="card card-sigma p-3 mb-3">
+      <h5 class="fw-bold mb-2">Diagnóstico y Ejecución Técnica</h5>
+      <p class="mb-2"><strong>Problema reportado:</strong><br>{{ ot.descripcion_problema }}</p>
+      {% if foto_reporte_url %}
+      <img src="{{ foto_reporte_url }}" class="img-fluid rounded mb-2" style="max-height:160px;">
+      {% endif %}
+      {% if puede_gestionar_ot and ot.estado != 'CERRADA' %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="accion_post" value="actualizar_estado">
+        {{ estado_form.as_p }}
+        <button type="submit" class="btn btn-outline-dark btn-sm">Actualizar Estado / Diagnóstico</button>
+      </form>
+      <hr>
+      <form method="post" action="{% url 'operaciones:ot_cerrar' ot.id %}">
+        {% csrf_token %}
+        <label class="form-label fw-semibold small">Informe de cierre técnico</label>
+        <textarea name="trabajo_realizado" class="form-control form-control-sm mb-2" rows="2" placeholder="Detalle trabajo ejecutado...">{{ ot.trabajo_realizado }}</textarea>
+        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">Cerrar OT y Liberar Equipo</button>
+      </form>
+      {% elif ot.estado == 'CERRADA' %}
+      <p class="mb-0 text-success"><strong>Trabajo realizado:</strong> {{ ot.trabajo_realizado }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Columna derecha: Imputación de costos T1-T5 (oculta para Operador y HSEQ por RN-05) #}
+  <div class="col-lg-7">
+    <div class="card card-sigma p-3">
+      <h5 class="fw-bold mb-3">Imputación de Costos (Taxonomía T1–T5)</h5>
+      {% if puede_ver_costos %}
+      <div class="row g-2 mb-3 text-center">
+        <div class="col-4 bg-light p-2 rounded">
+          <small class="text-muted d-block">Costo Estimado</small>
+          <strong>${{ ot.costo_estimado|floatformat:0|intcomma }}</strong>
+        </div>
+        <div class="col-4 bg-light p-2 rounded">
+          <small class="text-muted d-block">Gastos Generales (T5)</small>
+          <strong>${{ ot.costo_t5_gastos_generales|floatformat:0|intcomma }}</strong>
+        </div>
+        <div class="col-4 bg-dark text-white p-2 rounded">
+          <small class="d-block">Total Real Imputado</small>
+          <strong>${{ ot.costo_total_real|floatformat:0|intcomma }}</strong>
+        </div>
+      </div>
+
+      {% if puede_agregar_costos and ot.estado != 'CERRADA' %}
+      <form method="post" class="row g-2 mb-3 border-bottom pb-3">
+        {% csrf_token %}
+        <input type="hidden" name="accion_post" value="agregar_costo">
+        <div class="col-md-4">{{ costo_form.categoria }}</div>
+        <div class="col-md-8">{{ costo_form.descripcion }}</div>
+        <div class="col-md-3">{{ costo_form.cantidad }}</div>
+        <div class="col-md-3">{{ costo_form.costo_unitario }}</div>
+        <div class="col-md-3">{{ costo_form.documento_respaldo }}</div>
+        <div class="col-md-3 d-grid"><button type="submit" class="btn btn-primary btn-sm">+ Imputar</button></div>
+      </form>
+      {% endif %}
+
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Cat.</th>
+            <th>Descripción</th>
+            <th>Cant.</th>
+            <th>Unitario</th>
+            <th>Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in items_costo %}
+          <tr>
+            <td><span class="badge bg-secondary">{{ it.categoria }}</span></td>
+            <td class="small">{{ it.descripcion }} <span class="text-muted">({{ it.documento_respaldo|default:"S/D" }})</span></td>
+            <td>{{ it.cantidad }}</td>
+            <td>${{ it.costo_unitario|floatformat:0|intcomma }}</td>
+            <td class="fw-bold">${{ it.subtotal|floatformat:0|intcomma }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center text-muted">Sin ítems de costo registrados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="alert alert-secondary mb-0">
+        La información financiera y de costos de mantenimiento está restringida para el rol Operador (Regla de Negocio RN-05).
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

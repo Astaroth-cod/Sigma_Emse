@@ -1,0 +1,27 @@
+
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card card-sigma p-4">
+      <h4 class="fw-bold mb-3">{{ titulo }}</h4>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <div class="d-flex justify-content-between">
+          <a href="{% url 'cuentas:lista_usuarios' %}" class="btn btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-dark">Guardar Usuario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,178 @@
+
+{% extends 'base.html' %}
+{% block title %}{{ equipo.codigo_interno }} | Hoja de Vida{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h3 class="fw-bold mb-0">{{ equipo.codigo_interno }} · {{ equipo.marca }} {{ equipo.modelo }}</h3>
+    <span class="text-muted">Patente: <strong class="code-mono">{{ equipo.patente }}</strong> | {{ equipo.tipo.nombre }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    {% if not doc_ok or equipo.estado == 'BLOQUEADO_DOC' %}
+      <button type="button" class="btn btn-secondary btn-sm" disabled title="Equipo bloqueado por documentación HSEQ">
+        Registrar Reporte Diario
+      </button>
+      {% if user.rol in 'administracion,mantenimiento' %}
+      <button type="button" class="btn btn-secondary btn-sm" disabled title="Regularice y apruebe la documentación HSEQ antes de asignar">
+        Asignar a Contrato
+      </button>
+      <a href="{% url 'flota:equipo_editar' equipo.id %}" class="btn btn-outline-dark btn-sm">Editar Ficha</a>
+      {% endif %}
+    {% else %}
+      <a href="{% url 'operaciones:reporte_nuevo' %}?equipo={{ equipo.id }}" class="btn btn-primary btn-sm">Registrar Reporte Diario</a>
+      {% if user.rol in 'administracion,mantenimiento' %}
+      <a href="{% url 'flota:asignacion_crear' equipo.id %}" class="btn btn-success btn-sm">Asignar a Contrato</a>
+      <a href="{% url 'flota:equipo_editar' equipo.id %}" class="btn btn-outline-dark btn-sm">Editar Ficha</a>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{# Banner rojo automático cuando falta o venció un certificado obligatorio HSEQ #}
+{% if not doc_ok or equipo.estado == 'BLOQUEADO_DOC' %}
+<div class="alert alert-danger d-flex justify-content-between align-items-start flex-wrap gap-2">
+  <div>
+    <strong><i class="bi bi-shield-exclamation me-1"></i>Bloqueo Documental HSEQ Activo:</strong>
+    <ul class="mb-0 mt-1">
+      {% for p in problemas_doc %}<li>{{ p }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% if user.rol in 'administracion,hseq,mantenimiento' %}
+  <a href="{% url 'flota:documento_subir' equipo.id %}" class="btn btn-danger btn-sm">Cargar Renovación</a>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  {# Columna izquierda: Ficha técnica + Barra de avance preventivo #}
+  <div class="col-md-5">
+    <div class="card card-sigma p-3 h-100">
+      <h5 class="fw-bold mb-3">Ficha Técnica y Operativa</h5>
+      {% if foto_url %}
+      <img src="{{ foto_url }}" alt="Foto {{ equipo.codigo_interno }}" class="img-fluid rounded mb-3" style="max-height:180px;object-fit:cover;">
+      {% endif %}
+      <p class="mb-1"><strong>Estado actual:</strong> <span class="badge {{ equipo.badge_estado_css }}">{{ equipo.get_estado_display }}</span></p>
+      <p class="mb-1"><strong>Contrato actual:</strong> {{ equipo.contrato_actual|default:"Sin asignar" }}</p>
+      <p class="mb-1"><strong>Lectura acumulada:</strong> {{ equipo.lectura_actual }} {{ equipo.unidad_uso }}</p>
+      <p class="mb-1"><strong>Ubicación:</strong> {{ equipo.ubicacion|default:"-" }}</p>
+      <p class="mb-1"><strong>Responsable:</strong> {{ equipo.responsable|default:"-" }}</p>
+      {% if equipo.pauta_preventiva %}
+      <hr>
+      <div class="small fw-semibold mb-1">Pauta Preventiva (Próx. {{ equipo.pauta_preventiva.proxima_lectura_objetivo }} {{ equipo.unidad_uso }})</div>
+      <div class="progress" style="height: 16px;">
+        <div class="progress-bar bg-warning text-dark fw-bold" style="width: {{ equipo.pauta_preventiva.porcentaje_avance }}%">
+          {{ equipo.pauta_preventiva.porcentaje_avance }}%
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Columna derecha: Carpeta Documental HSEQ con revisión rápida #}
+  <div class="col-md-7">
+    <div class="card card-sigma p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Carpeta Documental HSEQ</h5>
+        {% if user.rol in 'administracion,hseq,mantenimiento' %}
+        <a href="{% url 'flota:documento_subir' equipo.id %}" class="btn btn-dark btn-sm">+ Cargar Documento</a>
+        {% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Documento</th>
+              <th>Folio</th>
+              <th>Vencimiento</th>
+              <th>Estado HSEQ</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d, url_segura in docs_con_url %}
+            <tr>
+              <td class="fw-semibold">{{ d.tipo_documento.nombre }}</td>
+              <td class="code-mono small">{{ d.numero_folio }}</td>
+              <td class="small">
+                <span class="{% if d.esta_vencido %}text-danger fw-bold{% elif d.por_vencer %}text-warning-emphasis fw-bold{% endif %}">
+                  {{ d.fecha_vencimiento|date:"d-m-Y" }}
+                </span>
+                {% if d.esta_vencido %}
+                  <span class="badge bg-danger d-block mt-1">Vencido</span>
+                {% elif d.por_vencer %}
+                  <span class="badge bg-warning text-dark d-block mt-1">Vence en {{ d.dias_para_vencer }} d</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge {% if d.estado_revision == 'APROBADO' %}bg-success{% elif d.estado_revision == 'PENDIENTE' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                  {{ d.get_estado_revision_display }}
+                </span>
+                {# Enlace temporal firmado por 5 minutos para descargar el PDF/imagen privado (RN-08) #}
+                {% if url_segura %}
+                <a href="{{ url_segura }}" target="_blank" class="btn btn-link btn-sm p-0 ms-1">Ver archivo</a>
+                {% endif %}
+                {% if d.motivo_revision %}
+                <div class="small text-muted mt-1">{{ d.motivo_revision }}</div>
+                {% endif %}
+              </td>
+              <td>
+                {# Formulario en línea exclusivo para HSEQ o Administración #}
+                {% if user.rol in 'administracion,hseq' %}
+                <form method="post" action="{% url 'flota:documento_revisar' d.id %}" class="d-flex gap-1">
+                  {% csrf_token %}
+                  {{ revision_form.estado_revision }}
+                  {{ revision_form.motivo_revision }}
+                  <button type="submit" class="btn btn-outline-dark btn-sm">OK</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted">No hay documentos cargados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# Historial de asignaciones de este equipo a contratos #}
+<div class="card card-sigma p-3">
+  <h5 class="fw-bold mb-3">Historial de Asignaciones a Contratos</h5>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Contrato</th>
+          <th>Inicio</th>
+          <th>Término</th>
+          <th>Estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in asignaciones %}
+        <tr>
+          <td>{{ a.contrato }}</td>
+          <td>{{ a.fecha_inicio|date:"d-m-Y" }}</td>
+          <td>{{ a.fecha_fin|date:"d-m-Y" }}</td>
+          <td><span class="badge bg-info text-dark">{{ a.get_estado_display }}</span></td>
+          <td>
+            {% if a.estado == 'ACTIVA' and user.rol in 'administracion,mantenimiento' %}
+            <form method="post" action="{% url 'flota:asignacion_suspender' a.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-danger btn-sm">Suspender</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted">Sin asignaciones registradas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+
+  
+{% extends 'base.html' %}
+{% block title %}Mi Perfil | SIGMA EMSE{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-md-5">
+    <div class="card card-sigma p-4">
+      <h5 class="fw-bold mb-3">Ficha del Usuario</h5>
+      <p class="mb-1"><strong>Nombre:</strong> {{ user.nombre_completo }}</p>
+      <p class="mb-1"><strong>RUT:</strong> <span class="code-mono">{{ user.rut }}</span></p>
+      <p class="mb-1"><strong>Usuario:</strong> {{ user.username }}</p>
+      <p class="mb-1"><strong>Correo:</strong> {{ user.email }}</p>
+      <p class="mb-1"><strong>Rol:</strong> <span class="badge bg-dark">{{ user.get_rol_display }}</span></p>
+      <p class="mb-0"><strong>Contratos:</strong>
+        {% for c in user.contratos.all %}
+          <span class="badge bg-info text-dark">{{ c.codigo }}</span>
+        {% empty %}
+          <span class="text-muted">Acceso global según rol</span>
+        {% endfor %}
+      </p>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="card card-sigma p-4">
+      <h5 class="fw-bold mb-3">Cambiar Contraseña</h5>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-dark">Actualizar contraseña</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

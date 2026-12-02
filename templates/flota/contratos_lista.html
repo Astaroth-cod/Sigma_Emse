@@ -1,0 +1,36 @@
+
+{% extends 'base.html' %}
+{% block title %}Contratos Operativos | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="fw-bold mb-0">Contratos Operativos EMSE S.A.</h3>
+  {% if user.rol == 'administracion' %}
+  <a href="{% url 'flota:contrato_crear' %}" class="btn btn-dark btn-sm">+ Nuevo Contrato</a>
+  {% endif %}
+</div>
+<div class="card card-sigma p-3">
+  <table class="table table-hover align-middle mb-0">
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Nombre Servicio</th>
+        <th>Mandante</th>
+        <th>Ubicación</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in contratos %}
+      <tr>
+        <td class="code-mono">{{ c.codigo }}</td>
+        <td class="fw-semibold">{{ c.nombre }}</td>
+        <td>{{ c.cliente }}</td>
+        <td>{{ c.ubicacion|default:"-" }}</td>
+        <td>{% if c.activo %}<span class="badge bg-success">Activo</span>{% else %}<span class="badge bg-secondary">Cerrado</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

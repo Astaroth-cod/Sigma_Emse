@@ -1,0 +1,45 @@
+
+{% extends 'base.html' %}
+{% block title %}Alertas Operativas | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<h3 class="fw-bold mb-3">Centro de Alertas Operativas y Preventivas</h3>
+<div class="card card-sigma p-3">
+  <table class="table table-hover align-middle mb-0">
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Tipo</th>
+        <th>Equipo</th>
+        <th>Descripción</th>
+        <th>Estado</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for al in alertas %}
+      <tr>
+        <td class="small">{{ al.creada_en|date:"d-m-Y H:i" }}</td>
+        <td><span class="badge bg-danger">{{ al.get_tipo_display }}</span></td>
+        <td class="code-mono"><a href="{% url 'flota:equipo_detalle' al.equipo.id %}">{{ al.equipo.codigo_interno }}</a></td>
+        <td>
+          <div class="fw-semibold">{{ al.titulo }}</div>
+          <small class="text-muted">{{ al.detalle }}</small>
+        </td>
+        <td>{% if al.resuelta %}<span class="badge bg-success">Resuelta</span>{% else %}<span class="badge bg-warning text-dark">Activa</span>{% endif %}</td>
+        <td>
+          {% if not al.resuelta and user.rol in 'administracion,mantenimiento,hseq' %}
+          <form method="post" action="{% url 'operaciones:alerta_resolver' al.id %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-success btn-sm">Marcar Resuelta</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-4">No hay alertas registradas.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

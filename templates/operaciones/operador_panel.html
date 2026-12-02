@@ -1,0 +1,65 @@
+
+{% extends 'base.html' %}
+{% block title %}Panel de Operador | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-0">Panel de Operación en Terreno</h3>
+    <small class="text-muted">Contratos autorizados: {% for c in contratos_usuario %}<strong>{{ c.codigo }}</strong> {% endfor %}</small>
+  </div>
+  <a href="{% url 'operaciones:reporte_nuevo' %}" class="btn btn-primary fw-semibold"><i class="bi bi-plus-circle me-1"></i>Registrar Reporte de Entrega</a>
+</div>
+
+{# Tarjetas de equipos asignados al operador para reportar turno en 1 clic #}
+<div class="row g-3 mb-4">
+  {% for eq in equipos %}
+  <div class="col-md-4">
+    <div class="card card-sigma p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="code-mono fs-5">{{ eq.codigo_interno }} ({{ eq.patente }})</span>
+        <span class="badge {{ eq.badge_estado_css }}">{{ eq.get_estado_display }}</span>
+      </div>
+      <div class="fw-semibold">{{ eq.marca }} {{ eq.modelo }}</div>
+      <small class="text-muted mb-2">Contrato: {{ eq.contrato_actual.codigo }} | Lectura: <strong>{{ eq.lectura_actual }} {{ eq.unidad_uso }}</strong></small>
+      <div class="mt-auto d-flex gap-2">
+        <a href="{% url 'operaciones:reporte_nuevo' %}?equipo={{ eq.id }}" class="btn btn-dark btn-sm flex-grow-1">Reportar Turno</a>
+        <a href="{% url 'flota:equipo_detalle' eq.id %}" class="btn btn-outline-secondary btn-sm">Ficha</a>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12"><div class="alert alert-info">No tiene equipos asignados en sus contratos activos.</div></div>
+  {% endfor %}
+</div>
+
+<div class="card card-sigma p-3">
+  <h5 class="fw-bold mb-3">Mis Últimos Reportes Registrados</h5>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Equipo</th>
+          <th>Lectura Inicial -> Final</th>
+          <th>Estado Reportado</th>
+          <th>Observaciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in reportes %}
+        <tr>
+          <td>{{ r.fecha_jornada|date:"d-m-Y" }}</td>
+          <td class="code-mono">{{ r.equipo.codigo_interno }}</td>
+          <td>{{ r.lectura_inicial }} -> <strong>{{ r.lectura_final }}</strong> {{ r.equipo.unidad_uso }}</td>
+          <td><span class="badge {% if r.estado_reportado == 'CON_FALLA' %}bg-danger{% else %}bg-success{% endif %}">{{ r.get_estado_reportado_display }}</span></td>
+          <td class="small">{{ r.observaciones|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-3">Aún no has registrado reportes diarios.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+name: CI SIGMA EMSE - Pruebas Automáticas (RN-07)
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Ejecutar migraciones y suite de pruebas críticas
+        env:
+          DJANGO_SECRET_KEY: ci-secret-key-testing-sigma-emse
+          DJANGO_DEBUG: "True"
+        run: |
+          python manage.py migrate --noinput
+          python manage.py test tests -v 2

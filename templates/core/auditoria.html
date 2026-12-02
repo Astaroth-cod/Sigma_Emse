@@ -1,0 +1,43 @@
+
+{% extends 'base.html' %}
+{% block title %}Pista de Auditoría Inmutable | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h3 class="fw-bold mb-0">Pista de Auditoría Inmutable (RN-02)</h3>
+  <small class="text-muted">Trazabilidad completa de usuario, IP, fecha/hora, entidad y cambios realizados (solo lectura)</small>
+</div>
+
+<div class="card card-sigma p-3">
+  <div class="table-responsive">
+    <table class="table table-sm table-striped align-middle">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Usuario</th>
+          <th>IP Origen</th>
+          <th>Acción</th>
+          <th>Entidad</th>
+          <th>Valor Previo</th>
+          <th>Valor Nuevo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="small text-nowrap">{{ log.timestamp_utc|date:"d-m-Y H:i:s" }}</td>
+          <td class="fw-semibold">{{ log.nombre_usuario }}</td>
+          <td class="code-mono small">{{ log.ip_origen }}</td>
+          <td><span class="badge bg-secondary">{{ log.accion }}</span></td>
+          <td class="small">{{ log.entidad }} #{{ log.entidad_id }}</td>
+          <td class="small text-muted">{{ log.valor_previo }}</td>
+          <td class="small">{{ log.valor_nuevo }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Sin registros de auditoría.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
