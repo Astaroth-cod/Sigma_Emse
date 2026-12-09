@@ -12,22 +12,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # RN-08: Lee la clave secreta, modo DEBUG y hosts permitidos desde variables de entorno
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-insecure-key-sigma-emse-2026-cambiar-en-env')
-ES_VERCEL = bool(os.environ.get('VERCEL') or os.environ.get('VERCEL_ENV'))
-
-if 'DJANGO_DEBUG' in os.environ:
-    DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
-else:
-    DEBUG = not ES_VERCEL
-
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '.vercel.app', 'sigma-emse.vercel.app']
-
-csrf_env = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '')
-CSRF_TRUSTED_ORIGINS = ['https://sigma-emse.vercel.app', 'http://127.0.0.1:8000', 'http://localhost:8000']
-if csrf_env:
-    for origin in csrf_env.split(','):
-        origin = origin.strip()
-        if origin and origin not in CSRF_TRUSTED_ORIGINS:
-            CSRF_TRUSTED_ORIGINS.append(origin)
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '.vercel.app', '*']
+CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
 
 # Aplicaciones nativas de Django + las 5 aplicaciones modulares de SIGMA EMSE
 INSTALLED_APPS = [
@@ -80,22 +67,13 @@ TEMPLATES = [
 WSGI_APPLICATION = 'sigma_emse.wsgi.application'
 
 # Base de datos: PostgreSQL (Neon) si existe DATABASE_URL, SQLite en local
-DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
-if DATABASE_URL:
-    DATABASES = {
-        'default': dj_database_url.parse(
-            DATABASE_URL,
-            conn_max_age=600,
-            ssl_require=True,
-        )
-    }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
-    }
+DATABASES = {
+    'default': dj_database_url.config(
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=600,
+        ssl_require=bool(os.environ.get('DATABASE_URL')),
+    )
+}
 
 AUTH_USER_MODEL = 'cuentas.Usuario'
 
@@ -130,16 +108,15 @@ STORAGES = {
     },
 }
 
-if ES_VERCEL:
+if os.environ.get('VERCEL'):
+   if os.environ.get('VERCEL'):
     PRIVATE_MEDIA_ROOT = Path('/tmp/private_media')
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    CSRF_TRUSTED_ORIGINS = ['https://sigma-emse.vercel.app', 'https://*.vercel.app']
 else:
     PRIVATE_MEDIA_ROOT = BASE_DIR / 'private_media'
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
-
 MEDIA_ROOT = PRIVATE_MEDIA_ROOT
 MEDIA_URL = '/media-protegida/'
 
@@ -162,4 +139,4 @@ EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'False').lower() in ('1', 'true', 'yes')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'SIGMA EMSE <notificaciones@sigma-emse.cl>')
-SITE_URL = os.environ.get('SITE_URL', 'https://sigma-emse.vercel.app' if ES_VERCEL else 'http://127.0.0.1:8000')
+SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')
