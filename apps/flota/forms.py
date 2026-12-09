@@ -11,6 +11,14 @@ from apps.flota.models import Contrato, Equipo, DocumentoEquipo, AsignacionEquip
 
 
 class ContratoForm(forms.ModelForm):
+    equipo = forms.ModelChoiceField(
+        queryset=Equipo.objects.filter(activo=True),
+        required=False,
+        empty_label='---------',
+        label='Vehículo / Patente asociada (opcional)',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
     class Meta:
         model = Contrato
         fields = ['codigo', 'nombre', 'cliente', 'ubicacion', 'fecha_inicio', 'fecha_fin', 'activo']
@@ -31,7 +39,6 @@ class ContratoForm(forms.ModelForm):
         if inicio and fin and fin < inicio:
             self.add_error('fecha_fin', "La fecha de término del contrato no puede ser anterior a la fecha de inicio.")
         return cleaned_data
-
 
 class EquipoForm(forms.ModelForm):
     # Campos adicionales para configurar simultáneamente la pauta preventiva del equipo

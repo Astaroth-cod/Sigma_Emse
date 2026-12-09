@@ -1,22 +1,28 @@
-
 {% extends 'base.html' %}
 {% block title %}Buzón de Correos Institucionales | SIGMA EMSE{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div>
-    <h3 class="fw-bold mb-0">Buzón Visual de Notificaciones (8 Eventos EMSE)</h3>
-    <small class="text-muted">Registro verificable de correos automáticos emitidos por el sistema</small>
+    <h3 class="fw-bold mb-0">Buzón Visual de Correos y Notificaciones EMSE</h3>
+    <small class="text-muted">Registro verificable de alertas automáticas y mensajes institucionales enviados entre áreas</small>
   </div>
-  {# Selector GET para filtrar los correos por cualquiera de los 8 eventos #}
-  <form method="get" class="d-flex gap-2">
-    <select name="evento" class="form-select form-select-sm" onchange="this.form.submit()">
-      <option value="">-- Todos los eventos --</option>
-      {% for val, label in eventos_choices %}
-      <option value="{{ val }}" {% if evento_filtro == val %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-  </form>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    {% if user.email and user.correo_institucional_activo %}
+    <a href="{% url 'core:enviar_correo' %}" class="btn btn-dark btn-sm">
+      <i class="bi bi-pencil-square me-1"></i>Redactar Correo
+    </a>
+    {% endif %}
+    {# Selector GET para filtrar los correos por cualquiera de los eventos #}
+    <form method="get" class="d-flex gap-2">
+      <select name="evento" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">-- Todos los eventos --</option>
+        {% for val, label in eventos_choices %}
+        <option value="{{ val }}" {% if evento_filtro == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
 </div>
 
 <div class="card card-sigma p-3">

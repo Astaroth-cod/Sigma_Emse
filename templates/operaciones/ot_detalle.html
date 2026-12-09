@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 {% load humanize %}
 {% block title %}{{ ot.numero }} | Detalle Orden de Trabajo{% endblock %}
@@ -7,7 +6,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
     <h3 class="fw-bold mb-0">{{ ot.numero }} · {{ ot.equipo.codigo_interno }} ({{ ot.equipo.patente }})</h3>
-    <small class="text-muted">Contrato: <strong>{{ ot.contrato_imputado }}</strong> | Tipo: {{ ot.get_tipo_display }}</small>
+    <small class="text-muted">Contrato: <strong>{% if ot.contrato_imputado %}{{ ot.contrato_imputado }}{% else %}Sin contrato (En bodega){% endif %}</strong> | Tipo: {{ ot.get_tipo_display }}</small>
   </div>
   <span class="badge fs-6 {% if ot.estado == 'CERRADA' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ ot.get_estado_display }}</span>
 </div>

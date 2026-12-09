@@ -68,7 +68,7 @@ class ReporteEntrega(models.Model):
 
 
 class OrdenTrabajo(models.Model):
-    # Orden de Trabajo (Preventiva o Correctiva) vinculada al equipo y al contrato imputado
+    # Orden de Trabajo (Preventiva o Correctiva) vinculada al equipo y opcionalmente a contrato
     TIPOS = [
         ('PREVENTIVA', 'Mantención Preventiva'),
         ('CORRECTIVA', 'Mantención Correctiva / Falla'),
@@ -82,7 +82,10 @@ class OrdenTrabajo(models.Model):
 
     numero = models.CharField(max_length=25, unique=True, blank=True)
     equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name='ordenes_trabajo')
-    contrato_imputado = models.ForeignKey(Contrato, on_delete=models.PROTECT, related_name='ordenes_trabajo')
+    con_contrato = models.BooleanField(default=True, verbose_name='¿Equipo con contrato?')
+    contrato_imputado = models.ForeignKey(
+        Contrato, on_delete=models.PROTECT, null=True, blank=True, related_name='ordenes_trabajo'
+    )
     reporte_origen = models.ForeignKey(ReporteEntrega, on_delete=models.SET_NULL, null=True, blank=True)
     tipo = models.CharField(max_length=20, choices=TIPOS, default='CORRECTIVA')
     estado = models.CharField(max_length=25, choices=ESTADOS, default='ABIERTA')

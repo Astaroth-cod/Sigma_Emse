@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.db.models import Q
 from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import timezone
 
 from apps.core.middleware import get_current_ip
 from apps.core.models import AuditoriaLog
@@ -107,6 +108,7 @@ def equipos_lista_view(request):
         'estado_filtro': estado,
         'contrato_filtro': contrato_id,
     })
+
 
 @login_required
 def equipo_detalle_view(request, pk):
@@ -305,7 +307,7 @@ def asignacion_suspender_view(request, asig_pk):
 @login_required
 @rol_requerido('administracion', 'mantenimiento', 'hseq')
 def contratos_lista_view(request):
-    contratos = Contrato.objects.all()
+    contratos = Contrato.objects.prefetch_related('equipos').all()
     return render(request, 'flota/contratos_lista.html', {'contratos': contratos})
 
 
@@ -315,6 +317,27 @@ def contrato_crear_view(request):
     form = ContratoForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         c = form.save()
+        eq = form.cleaned_data.get('equipo')
+        detalle_flota = ""
+
+        if eq:
+            hoy = timezone.localdate()
+            eq.contrato_actual = c
+            if eq.estado == 'DISPONIBLE':
+                eq.estado = 'ASIGNADO'
+            eq.save(update_fields=['contrato_actual', 'estado'])
+
+            AsignacionEquipo.objects.create(
+                equipo=eq,
+                contrato=c,
+                fecha_inicio=c.fecha_inicio or hoy,
+                fecha_fin=c.fecha_fin or hoy,
+                estado='ACTIVA',
+                observaciones=f"Asociado al crear contrato {c.codigo}",
+                creado_por=request.user,
+            )
+            detalle_flota = f" | Vehículo asociado: {eq.codigo_interno} ({eq.patente})"
+
         AuditoriaLog.objects.create(
             usuario=request.user,
             nombre_usuario=request.user.username,
@@ -323,8 +346,8 @@ def contrato_crear_view(request):
             entidad_id=str(c.id),
             accion='CREAR_CONTRATO',
             valor_previo='-',
-            valor_nuevo=f"{c.codigo} - {c.nombre}",
+            valor_nuevo=f"{c.codigo} - {c.nombre}{detalle_flota}",
         )
-        messages.success(request, f"Contrato {c.codigo} creado.")
+        messages.success(request, f"Contrato {c.codigo} creado.{detalle_flota}")
         return redirect('flota:contratos_lista')
     return render(request, 'flota/contrato_form.html', {'form': form})

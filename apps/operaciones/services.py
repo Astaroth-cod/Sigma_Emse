@@ -121,6 +121,7 @@ class RegistrarReporteEntregaTemplate(OperacionAuditadaTemplate):
         if datos_validados['estado_reportado'] == 'CON_FALLA':
             ot = OrdenTrabajo.objects.create(
                 equipo=equipo,
+                con_contrato=bool(equipo.contrato_actual_id),
                 contrato_imputado=equipo.contrato_actual,
                 reporte_origen=reporte,
                 tipo='CORRECTIVA',
@@ -262,7 +263,7 @@ def generar_excel_ots_costos() -> bytes:
             ot.numero,
             ot.equipo.codigo_interno,
             ot.equipo.patente,
-            ot.contrato_imputado.codigo,
+            ot.contrato_imputado.codigo if ot.contrato_imputado else "Sin contrato (En bodega)",
             ot.get_tipo_display(),
             ot.get_estado_display(),
             float(ot.costo_estimado),

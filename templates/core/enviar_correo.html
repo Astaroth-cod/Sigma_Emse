@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Redactar Correo Institucional | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card card-sigma p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h4 class="fw-bold mb-0">Redactar Correo Institucional</h4>
+          <small class="text-muted">Remitente: <strong>{{ user.nombre_completo }}</strong> ({{ user.email }} · {{ user.get_rol_display }})</small>
+        </div>
+        <span class="badge bg-dark">@emse.cl</span>
+      </div>
+
+      <form method="post">
+        {% csrf_token %}
+
+        <div class="mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+            <label class="form-label fw-semibold mb-0">Destinatarios activos (@emse.cl)</label>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Filtros rápidos por área">
+              <button type="button" class="btn btn-outline-secondary" onclick="seleccionarRol('todos')">Todos</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="seleccionarRol('administracion')">Administración</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="seleccionarRol('mantenimiento')">Mantenimiento</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="seleccionarRol('bodega')">Bodega</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="seleccionarRol('hseq')">HSEQ</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="seleccionarRol('operador')">Operadores</button>
+              <button type="button" class="btn btn-outline-danger" onclick="seleccionarRol('ninguno')">Limpiar</button>
+            </div>
+          </div>
+
+          <div class="border rounded p-3 bg-light" style="max-height: 220px; overflow-y: auto;">
+            {% for u in usuarios_destino %}
+            <div class="form-check mb-1">
+              <input class="form-check-input dest-check" type="checkbox" name="destinatarios" value="{{ u.id }}" id="dest_{{ u.id }}" data-rol="{{ u.rol }}">
+              <label class="form-check-label small" for="dest_{{ u.id }}">
+                <strong>{{ u.nombre_completo }}</strong>
+                <span class="code-mono text-muted">({{ u.email }})</span>
+                <span class="badge bg-secondary ms-1">{{ u.get_rol_display }}</span>
+              </label>
+            </div>
+            {% empty %}
+            <p class="text-muted small mb-0">No hay usuarios con correo institucional @emse.cl activo.</p>
+            {% endfor %}
+          </div>
+          <div class="form-text">Puede marcar uno o varios colaboradores, o usar los botones superiores para seleccionar un área completa.</div>
+        </div>
+
+        <div class="mb-3">
+          <label for="id_asunto" class="form-label fw-semibold">Asunto</label>
+          <input type="text" name="asunto" id="id_asunto" class="form-control" maxlength="200" required placeholder="Ej. Solicitud de repuestos urgentes para equipo CAM-001">
+        </div>
+
+        <div class="mb-4">
+          <label for="id_mensaje" class="form-label fw-semibold">Mensaje</label>
+          <textarea name="mensaje" id="id_mensaje" rows="5" class="form-control" required placeholder="Escriba aquí el detalle de su comunicación operativa..."></textarea>
+        </div>
+
+        <div class="d-flex justify-content-between">
+          <a href="{% url 'core:buzon_correos' %}" class="btn btn-outline-secondary">Volver al Buzón</a>
+          <button type="submit" class="btn btn-dark">
+            <i class="bi bi-send me-1"></i>Enviar Correo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  function seleccionarRol(rol) {
+    document.querySelectorAll('.dest-check').forEach(function (chk) {
+      if (rol === 'ninguno') {
+        chk.checked = false;
+      } else if (rol === 'todos') {
+        chk.checked = true;
+      } else if (chk.dataset.rol === rol) {
+        chk.checked = true;
+      }
+    });
+  }
+</script>
+{% endblock %}

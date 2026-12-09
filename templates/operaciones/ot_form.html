@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 {% block title %}Nueva Orden de Trabajo | SIGMA EMSE{% endblock %}
 
@@ -7,10 +6,57 @@
   <div class="col-lg-6">
     <div class="card card-sigma p-4">
       <h4 class="fw-bold mb-3">Abrir Nueva Orden de Trabajo</h4>
-      <form method="post">
+      <form method="post" id="otForm">
         {% csrf_token %}
-        {{ form.as_p }}
-        <div class="d-flex justify-content-between">
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label for="{{ form.tipo.id_for_label }}" class="form-label fw-semibold">{{ form.tipo.label }}</label>
+          {{ form.tipo }}
+          {% if form.tipo.errors %}<div class="text-danger small">{{ form.tipo.errors }}</div>{% endif %}
+        </div>
+
+        <div class="mb-3" id="grupo-con-contrato">
+          <label for="{{ form.con_contrato.id_for_label }}" class="form-label fw-semibold">{{ form.con_contrato.label }}</label>
+          {{ form.con_contrato }}
+          {% if form.con_contrato.errors %}<div class="text-danger small">{{ form.con_contrato.errors }}</div>{% endif %}
+        </div>
+
+        <div class="mb-3" id="grupo-contrato-imputado">
+          <label for="{{ form.contrato_imputado.id_for_label }}" class="form-label fw-semibold">{{ form.contrato_imputado.label }}</label>
+          {{ form.contrato_imputado }}
+          {% if form.contrato_imputado.errors %}<div class="text-danger small">{{ form.contrato_imputado.errors }}</div>{% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.equipo.id_for_label }}" class="form-label fw-semibold" id="label-equipo">Vehículo / Equipo</label>
+          {{ form.equipo }}
+          <div class="form-text" id="ayuda-equipo">Seleccione el vehículo o maquinaria asociada a la orden de trabajo.</div>
+          {% if form.equipo.errors %}<div class="text-danger small">{{ form.equipo.errors }}</div>{% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.descripcion_problema.id_for_label }}" class="form-label fw-semibold">{{ form.descripcion_problema.label }}</label>
+          {{ form.descripcion_problema }}
+          {% if form.descripcion_problema.errors %}<div class="text-danger small">{{ form.descripcion_problema.errors }}</div>{% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.diagnostico_tecnico.id_for_label }}" class="form-label fw-semibold">{{ form.diagnostico_tecnico.label }}</label>
+          {{ form.diagnostico_tecnico }}
+          {% if form.diagnostico_tecnico.errors %}<div class="text-danger small">{{ form.diagnostico_tecnico.errors }}</div>{% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.costo_estimado.id_for_label }}" class="form-label fw-semibold">{{ form.costo_estimado.label }}</label>
+          {{ form.costo_estimado }}
+          {% if form.costo_estimado.errors %}<div class="text-danger small">{{ form.costo_estimado.errors }}</div>{% endif %}
+        </div>
+
+        <div class="d-flex justify-content-between mt-4">
           <a href="{% url 'operaciones:ots_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
           <button type="submit" class="btn btn-dark">Crear OT</button>
         </div>
@@ -18,4 +64,66 @@
     </div>
   </div>
 </div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const equiposContratos = {{ equipos_contratos_json|default:"{}"|safe }};
+    const tipoSelect = document.getElementById('{{ form.tipo.id_for_label }}');
+    const conContratoSelect = document.getElementById('{{ form.con_contrato.id_for_label }}');
+    const contratoSelect = document.getElementById('{{ form.contrato_imputado.id_for_label }}');
+    const equipoSelect = document.getElementById('{{ form.equipo.id_for_label }}');
+
+    const grupoConContrato = document.getElementById('grupo-con-contrato');
+    const grupoContrato = document.getElementById('grupo-contrato-imputado');
+    const labelEquipo = document.getElementById('label-equipo');
+    const ayudaEquipo = document.getElementById('ayuda-equipo');
+
+    function actualizarVisibilidadCampos() {
+      const esMantencion = tipoSelect && tipoSelect.value === 'PREVENTIVA';
+      const tieneContrato = conContratoSelect && conContratoSelect.value === 'True';
+
+      if (esMantencion) {
+        // En OT de Mantención: prioriza selección directa de vehículos (incluyendo en bodega sin contrato)
+        grupoConContrato.style.display = 'none';
+        grupoContrato.style.display = 'none';
+        conContratoSelect.value = 'False';
+        contratoSelect.value = '';
+        labelEquipo.textContent = 'Vehículo / Maquinaria en Mantención';
+        ayudaEquipo.textContent = 'Modo Mantención: muestra todos los vehículos disponibles (con contrato o en bodega).';
+      } else {
+        grupoConContrato.style.display = 'block';
+        labelEquipo.textContent = 'Vehículo / Equipo';
+        ayudaEquipo.textContent = 'Seleccione el vehículo o maquinaria asociada a la orden de trabajo.';
+
+        if (tieneContrato) {
+          grupoContrato.style.display = 'block';
+        } else {
+          grupoContrato.style.display = 'none';
+          contratoSelect.value = '';
+        }
+      }
+    }
+
+    if (equipoSelect) {
+      equipoSelect.addEventListener('change', function () {
+        const contratoId = equiposContratos[this.value] || '';
+        if (tipoSelect.value !== 'PREVENTIVA') {
+          if (contratoId) {
+            conContratoSelect.value = 'True';
+            contratoSelect.value = contratoId;
+          } else {
+            conContratoSelect.value = 'False';
+            contratoSelect.value = '';
+          }
+          actualizarVisibilidadCampos();
+        }
+      });
+    }
+
+    if (tipoSelect) tipoSelect.addEventListener('change', actualizarVisibilidadCampos);
+    if (conContratoSelect) conContratoSelect.addEventListener('change', actualizarVisibilidadCampos);
+
+    actualizarVisibilidadCampos();
+  });
+</script>
 {% endblock %}

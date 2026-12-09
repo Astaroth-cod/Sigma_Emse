@@ -44,15 +44,13 @@
           <li class="nav-item">
             <a class="nav-link" href="{% url 'operaciones:alertas_lista' %}">
               <i class="bi bi-bell me-1"></i>Alertas
-              {% if alertas_activas_count > 0 %}
-              <span class="badge bg-danger rounded-pill">{{ alertas_activas_count }}</span>
-              {% endif %}
+              <span id="badge-alertas-nav" class="badge bg-danger rounded-pill {% if alertas_activas_count == 0 %}d-none{% endif %}">{{ alertas_activas_count }}</span>
             </a>
           </li>
           <li class="nav-item">
             <a class="nav-link" href="{% url 'core:buzon_correos' %}">
               <i class="bi bi-envelope-paper me-1"></i>Buzón Correos
-              <span class="badge bg-warning text-dark rounded-pill">{{ total_correos_buzon }}</span>
+              <span id="badge-correos-nav" class="badge bg-warning text-dark rounded-pill">{{ total_correos_buzon }}</span>
             </a>
           </li>
           {% if user.rol in 'administracion,mantenimiento,hseq' or user.is_superuser %}
@@ -97,7 +95,108 @@
     {% block content %}{% endblock %}
   </main>
 
+  {% if user.is_authenticated %}
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;">
+    <div id="sigmaLiveToast" class="toast align-items-center text-bg-dark border-0 shadow" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body small" id="sigmaLiveToastBody">
+          Actualización detectada en SIGMA EMSE.
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="{% static 'js/sigma.js' %}"></script>
+
+  {% if user.is_authenticated %}
+  <script>
+    (function () {
+      const ENDPOINT = "{% url 'core:estado_tiempo_real_api' %}";
+      let estadoPrevio = null;
+      let recargaProgramada = false;
+
+      function esVistaDeLectura() {
+        // Evita recargar si el usuario está en un formulario de creación/edición/redacción
+        // o si tiene un modal abierto / un campo de texto enfocado.
+        const path = window.location.pathname;
+        const rutasProtegidas = ['/nuevo', '/nueva', '/crear', '/editar', '/redactar', '/correos', '/perfil', '/password'];
+        if (rutasProtegidas.some(seg => path.includes(seg))) return false;
+        if (document.querySelector('.modal.show')) return false;
+        const activo = document.activeElement;
+        if (activo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activo.tagName)) return false;
+        return true;
+      }
+
+      function mostrarNotificacion(texto) {
+        const toastEl = document.getElementById('sigmaLiveToast');
+        const bodyEl = document.getElementById('sigmaLiveToastBody');
+        if (!toastEl || !bodyEl || typeof bootstrap === 'undefined') return;
+        bodyEl.textContent = texto;
+        bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3500 }).show();
+      }
+
+      function actualizarBadges(data) {
+        const badgeAlertas = document.getElementById('badge-alertas-nav');
+        if (badgeAlertas) {
+          badgeAlertas.textContent = data.total_alertas;
+          badgeAlertas.classList.toggle('d-none', Number(data.total_alertas) <= 0);
+        }
+        const badgeCorreos = document.getElementById('badge-correos-nav');
+        if (badgeCorreos) {
+          badgeCorreos.textContent = data.total_correos;
+        }
+      }
+
+      async function verificarCambios() {
+        if (document.hidden || recargaProgramada) return;
+        try {
+          const resp = await fetch(ENDPOINT, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            cache: 'no-store'
+          });
+          if (!resp.ok) return;
+          const actual = await resp.json();
+          actualizarBadges(actual);
+
+          if (!estadoPrevio) {
+            estadoPrevio = actual;
+            return;
+          }
+
+          let motivoCambio = '';
+          if (actual.ultimo_correo_id !== estadoPrevio.ultimo_correo_id) {
+            motivoCambio = 'Nuevo correo institucional recibido: ' + (actual.ultimo_correo_asunto || 'Revisar Buzón');
+          } else if (actual.ultima_alerta_id !== estadoPrevio.ultima_alerta_id || actual.total_alertas !== estadoPrevio.total_alertas) {
+            motivoCambio = 'Actualización en alertas operativas de flota.';
+          } else if (actual.ultima_ot !== estadoPrevio.ultima_ot || actual.ots_abiertas !== estadoPrevio.ots_abiertas) {
+            motivoCambio = 'Cambio registrado en Órdenes de Trabajo.';
+          } else if (actual.firma_flota !== estadoPrevio.firma_flota) {
+            motivoCambio = 'Actualización en asignaciones o estado de flota.';
+          }
+
+          estadoPrevio = actual;
+
+          if (motivoCambio) {
+            mostrarNotificacion(motivoCambio);
+            if (esVistaDeLectura()) {
+              recargaProgramada = true;
+              setTimeout(() => window.location.reload(), 1200);
+            }
+          }
+        } catch (err) {
+          // Silencioso ante cortes momentáneos de red
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        verificarCambios();
+        setInterval(verificarCambios, 4000);
+      });
+    })();
+  </script>
+  {% endif %}
 </body>
 </html>

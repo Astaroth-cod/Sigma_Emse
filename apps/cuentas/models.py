@@ -1,7 +1,8 @@
 # ==============================================================================
 # ARCHIVO: apps/cuentas/models.py
 # PROPÓSITO: Modelo de usuario personalizado de SIGMA EMSE con RUT chileno
-# validado, los 5 roles operativos (RBAC) y asignación de contratos (RN-01).
+# validado, los 5 roles operativos (RBAC), asignación de contratos (RN-01)
+# y control de permisos para generación de correos institucionales.
 # ==============================================================================
 from django.contrib.auth.models import AbstractUser
 from django.db import models
@@ -32,6 +33,10 @@ class Usuario(AbstractUser):
         verbose_name='Rol operativo',
     )
     telefono = models.CharField(max_length=25, blank=True, verbose_name='Teléfono de contacto')
+    correo_institucional_activo = models.BooleanField(
+        default=True,
+        verbose_name='Correo institucional habilitado',
+    )
     # RN-01: Delimita a qué contratos tiene acceso un operador
     contratos = models.ManyToManyField(
         'flota.Contrato',
@@ -55,6 +60,8 @@ class Usuario(AbstractUser):
         # Garantiza que el RUT quede siempre validado y formateado antes de guardar en BD
         if self.rut:
             self.rut = validar_rut_chileno(self.rut)
+        if self.email:
+            self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
 
     @property
@@ -70,6 +77,11 @@ class Usuario(AbstractUser):
     @property
     def es_administracion(self) -> bool:
         return self.rol == 'administracion'
+
+    @property
+    def puede_gestionar_correos(self) -> bool:
+        # Solo Administración o Superusuario puede crear/asignar correos institucionales @emse.cl
+        return self.rol == 'administracion' or self.is_superuser
 
     def __str__(self):
         return f"{self.nombre_completo} ({self.get_rol_display()})"

@@ -1,21 +1,26 @@
 # ==============================================================================
 # ARCHIVO: apps/core/views.py
 # PROPÓSITO: Controladores del Dashboard ejecutivo, Buzón visual de correos,
-# Pista de Auditoría y descarga segura de archivos privados con URL firmada.
+# redacción/envío manual de correos EMSE, API de actualización en tiempo real,
+# Pista de Auditoría y descarga segura.
 # ==============================================================================
 import os
 import mimetypes
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import render, redirect
 
+from apps.core.middleware import get_current_ip
 from apps.core.models import AuditoriaLog, CorreoSimulado
 from apps.cuentas.decorators import rol_requerido
+from apps.cuentas.models import Usuario
 from apps.flota.models import Equipo, Contrato, DocumentoEquipo
+from apps.notificaciones.services import NotificacionService
 from apps.operaciones.models import OrdenTrabajo, AlertaOperativa, ReporteEntrega
 
 
@@ -118,12 +123,15 @@ def inicio_view(request):
 @login_required
 def buzon_correos_view(request):
     # RN-01: Solo Administración audita todos los correos; el resto de roles
-    # (Mantenimiento, Bodega, HSEQ, Operador) solo ve los dirigidos a su propio correo.
+    # (Mantenimiento, Bodega, HSEQ, Operador) ve los recibidos y los enviados por su correo.
     evento_filtro = request.GET.get('evento', '')
     correos = CorreoSimulado.objects.all()
     if request.user.rol != 'administracion' and not request.user.is_superuser:
         if request.user.email:
-            correos = correos.filter(destinatarios__icontains=request.user.email)
+            correos = correos.filter(
+                Q(destinatarios__icontains=request.user.email)
+                | Q(cuerpo_texto__icontains=request.user.email)
+            )
         else:
             correos = correos.none()
     if evento_filtro:
@@ -132,6 +140,112 @@ def buzon_correos_view(request):
         'correos': correos[:50],
         'eventos_choices': CorreoSimulado.EVENTOS,
         'evento_filtro': evento_filtro,
+    })
+
+
+@login_required
+def enviar_correo_view(request):
+    # Permite a cualquier colaborador con casilla @emse.cl activa enviar correos internos
+    if not request.user.email or not request.user.correo_institucional_activo:
+        messages.error(
+            request,
+            "Su cuenta no tiene un correo institucional @emse.cl activo. Solicite su habilitación a Administración."
+        )
+        return redirect('core:buzon_correos')
+
+    usuarios_destino = (
+        Usuario.objects.filter(is_active=True, correo_institucional_activo=True)
+        .exclude(email='')
+        .exclude(Q(is_superuser=True) | Q(username__iexact='master') | Q(first_name__iexact='master'))
+        .order_by('rol', 'first_name', 'last_name')
+    )
+
+    if request.method == 'POST':
+        ids_seleccionados = request.POST.getlist('destinatarios')
+        asunto = (request.POST.get('asunto') or '').strip()
+        mensaje = (request.POST.get('mensaje') or '').strip()
+
+        destinatarios_qs = usuarios_destino.filter(id__in=ids_seleccionados)
+        if not destinatarios_qs.exists():
+            messages.error(request, "Debe seleccionar al menos un destinatario con correo @emse.cl activo.")
+        elif not asunto or not mensaje:
+            messages.error(request, "Debe completar tanto el asunto como el cuerpo del mensaje.")
+        else:
+            enviados = NotificacionService.enviar_correo_manual(
+                remitente=request.user,
+                destinatarios_usuarios=destinatarios_qs,
+                asunto=asunto,
+                mensaje=mensaje,
+                contiene_costos=False,
+            )
+            AuditoriaLog.objects.create(
+                usuario=request.user,
+                nombre_usuario=request.user.username,
+                ip_origen=get_current_ip(),
+                entidad='CorreoSimulado',
+                entidad_id='MANUAL',
+                accion='ENVIAR_CORREO_MANUAL',
+                valor_previo='-',
+                valor_nuevo=f"Para: {', '.join(enviados)} | Asunto: {asunto}",
+            )
+            messages.success(request, f"Correo enviado correctamente a: {', '.join(enviados)}")
+            return redirect('core:buzon_correos')
+
+    return render(request, 'core/enviar_correo.html', {
+        'usuarios_destino': usuarios_destino,
+    })
+
+
+@login_required
+def estado_tiempo_real_api(request):
+    # Endpoint ligero compatible con Vercel (sin WebSockets) para detectar cambios en vivo
+    # entre sesiones simultáneas (Admin, Operador, Bodega, Mantenimiento, HSEQ).
+    user = request.user
+    correos_qs = CorreoSimulado.objects.all()
+    if user.rol != 'administracion' and not user.is_superuser:
+        if user.email:
+            correos_qs = correos_qs.filter(
+                Q(destinatarios__icontains=user.email)
+                | Q(cuerpo_texto__icontains=user.email)
+            )
+        else:
+            correos_qs = correos_qs.none()
+
+    ultimo_correo = correos_qs.order_by('-id').values('id', 'asunto').first()
+    total_correos = correos_qs.count()
+
+    ultima_alerta = AlertaOperativa.objects.filter(resuelta=False).order_by('-id').values('id', 'titulo').first()
+    total_alertas = AlertaOperativa.objects.filter(resuelta=False).count()
+
+    ots_abiertas = OrdenTrabajo.objects.exclude(estado='CERRADA').count()
+    ultima_ot = OrdenTrabajo.objects.order_by('-id').values('id', 'estado').first()
+
+    if user.rol == 'operador':
+        contratos_ids = sorted(user.contratos.values_list('id', flat=True))
+        equipos_op = list(
+            Equipo.objects.filter(activo=True, contrato_actual_id__in=contratos_ids)
+            .order_by('id')
+            .values_list('id', 'estado', 'contrato_actual_id')
+        )
+        firma_flota = f"op:{contratos_ids}:{equipos_op}"
+    else:
+        equipos_global = list(
+            Equipo.objects.filter(activo=True)
+            .order_by('id')
+            .values_list('id', 'estado', 'contrato_actual_id')
+        )
+        firma_flota = f"adm:{len(equipos_global)}:{hash(tuple(equipos_global))}"
+
+    return JsonResponse({
+        'ultimo_correo_id': ultimo_correo['id'] if ultimo_correo else 0,
+        'ultimo_correo_asunto': ultimo_correo['asunto'] if ultimo_correo else '',
+        'total_correos': total_correos,
+        'ultima_alerta_id': ultima_alerta['id'] if ultima_alerta else 0,
+        'ultima_alerta_titulo': ultima_alerta['titulo'] if ultima_alerta else '',
+        'total_alertas': total_alertas,
+        'ots_abiertas': ots_abiertas,
+        'ultima_ot': f"{ultima_ot['id']}:{ultima_ot['estado']}" if ultima_ot else '0',
+        'firma_flota': firma_flota,
     })
 
 

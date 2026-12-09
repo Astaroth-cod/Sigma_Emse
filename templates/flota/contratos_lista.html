@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 {% block title %}Contratos Operativos | SIGMA EMSE{% endblock %}
 
@@ -17,6 +16,7 @@
         <th>Nombre Servicio</th>
         <th>Mandante</th>
         <th>Ubicación</th>
+        <th>Flota / Patentes Asociadas</th>
         <th>Estado</th>
       </tr>
     </thead>
@@ -27,6 +27,19 @@
         <td class="fw-semibold">{{ c.nombre }}</td>
         <td>{{ c.cliente }}</td>
         <td>{{ c.ubicacion|default:"-" }}</td>
+        <td>
+          {% with flota=c.equipos.all %}
+            {% if flota %}
+              {% for eq in flota %}
+                <a href="{% url 'flota:equipo_detalle' eq.id %}" class="badge bg-primary text-decoration-none me-1 mb-1">
+                  {{ eq.codigo_interno }} ({{ eq.patente }})
+                </a>
+              {% endfor %}
+            {% else %}
+              <span class="badge bg-light text-muted border">Sin vehículos asociados</span>
+            {% endif %}
+          {% endwith %}
+        </td>
         <td>{% if c.activo %}<span class="badge bg-success">Activo</span>{% else %}<span class="badge bg-secondary">Cerrado</span>{% endif %}</td>
       </tr>
       {% endfor %}

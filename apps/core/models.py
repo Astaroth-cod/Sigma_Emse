@@ -2,7 +2,7 @@
 # ARCHIVO: apps/core/models.py
 # PROPÓSITO: Modelos transversales del sistema:
 # - AuditoriaLog: Pista de auditoría inmutable (RN-02).
-# - CorreoSimulado: Buzón visual de los 8 eventos de notificación EMSE.
+# - CorreoSimulado: Buzón visual de los eventos de notificación y correos EMSE.
 # - ConfiguracionOperativa: Parámetros globales ajustables (corte, 30 días, 15%).
 # ==============================================================================
 from django.conf import settings
@@ -43,8 +43,9 @@ class AuditoriaLog(models.Model):
 
 
 class CorreoSimulado(models.Model):
-    # Catálogo oficial de los 8 eventos de notificación por correo requeridos por EMSE S.A.
+    # Catálogo oficial de eventos de notificación y mensajería interna de EMSE S.A.
     EVENTOS = [
+        ('EV0_CORREO_MANUAL', '0. Correo institucional manual'),
         ('EV1_UMBRAL_PREVENTIVO', '1. Equipo llega al umbral de aviso preventivo'),
         ('EV2_REPORTE_FALLA', '2. Reporte de entrega con falla (OT correctiva)'),
         ('EV3_SIN_REPORTE', '3. Jornada sin reporte de entrega'),

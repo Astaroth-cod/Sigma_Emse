@@ -58,13 +58,34 @@ class ReporteEntregaForm(forms.Form):
 
 
 class OrdenTrabajoCrearForm(forms.ModelForm):
+    MODALIDAD_CONTRATO = [
+        ('True', 'Con contrato asociado'),
+        ('False', 'Sin contrato (En bodega)'),
+    ]
+
+    con_contrato = forms.TypedChoiceField(
+        label='Modalidad de contrato',
+        choices=MODALIDAD_CONTRATO,
+        coerce=lambda x: x == 'True',
+        initial='True',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
     class Meta:
         model = OrdenTrabajo
-        fields = ['equipo', 'contrato_imputado', 'tipo', 'descripcion_problema', 'diagnostico_tecnico', 'costo_estimado']
+        fields = [
+            'tipo',
+            'con_contrato',
+            'contrato_imputado',
+            'equipo',
+            'descripcion_problema',
+            'diagnostico_tecnico',
+            'costo_estimado',
+        ]
         widgets = {
-            'equipo': forms.Select(attrs={'class': 'form-select'}),
-            'contrato_imputado': forms.Select(attrs={'class': 'form-select'}),
             'tipo': forms.Select(attrs={'class': 'form-select'}),
+            'contrato_imputado': forms.Select(attrs={'class': 'form-select'}),
+            'equipo': forms.Select(attrs={'class': 'form-select'}),
             'descripcion_problema': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'diagnostico_tecnico': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
             'costo_estimado': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'step': '1000'}),
@@ -74,6 +95,24 @@ class OrdenTrabajoCrearForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['equipo'].queryset = Equipo.objects.filter(activo=True).exclude(estado='BAJA')
         self.fields['contrato_imputado'].queryset = Contrato.objects.filter(activo=True)
+        self.fields['contrato_imputado'].required = False
+        self.fields['contrato_imputado'].empty_label = '--- Sin contrato (En bodega) ---'
+
+    def clean(self):
+        cleaned_data = super().clean()
+        con_contrato = cleaned_data.get('con_contrato')
+        contrato = cleaned_data.get('contrato_imputado')
+        equipo = cleaned_data.get('equipo')
+
+        if con_contrato:
+            if not contrato and equipo and equipo.contrato_actual:
+                cleaned_data['contrato_imputado'] = equipo.contrato_actual
+            elif not contrato:
+                self.add_error('contrato_imputado', 'Debe seleccionar un contrato o cambiar la modalidad a "Sin contrato (En bodega)".')
+        else:
+            cleaned_data['contrato_imputado'] = None
+
+        return cleaned_data
 
 
 class OrdenTrabajoEstadoForm(forms.Form):

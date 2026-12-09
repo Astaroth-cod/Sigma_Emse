@@ -6,6 +6,7 @@
 # - Aprobación de sobrecostos >15% (solo Administración) y cierre técnico de OTs.
 # - Centro de alertas operativas y descarga de reporte financiero Excel.
 # ==============================================================================
+import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError, PermissionDenied
@@ -132,10 +133,14 @@ def ot_crear_view(request):
     form = OrdenTrabajoCrearForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         ot = form.save(commit=False)
+        ot.con_contrato = form.cleaned_data['con_contrato']
+        ot.contrato_imputado = form.cleaned_data['contrato_imputado'] if ot.con_contrato else None
         ot.abierta_por = request.user
         ot.save()
         if ot.equipo.estado not in ('EN_MANTENCION', 'BAJA'):
             EstadoEquipoState.transicionar(ot.equipo, 'EN_MANTENCION')
+
+        modalidad_txt = f"Contrato {ot.contrato_imputado.codigo}" if ot.contrato_imputado else "Sin contrato (En bodega)"
         AuditoriaLog.objects.create(
             usuario=request.user,
             nombre_usuario=request.user.username,
@@ -144,12 +149,20 @@ def ot_crear_view(request):
             entidad_id=str(ot.id),
             accion='CREAR_ORDEN_TRABAJO',
             valor_previo='-',
-            valor_nuevo=f"{ot.numero} ({ot.get_tipo_display()}) - Equipo {ot.equipo.codigo_interno}",
+            valor_nuevo=f"{ot.numero} ({ot.get_tipo_display()}) - Equipo {ot.equipo.codigo_interno} [{modalidad_txt}]",
         )
-        messages.success(request, f"Orden de Trabajo {ot.numero} creada. Equipo {ot.equipo.codigo_interno} en mantención.")
+        messages.success(request, f"Orden de Trabajo {ot.numero} creada ({modalidad_txt}). Equipo {ot.equipo.codigo_interno} en mantención.")
         return redirect('operaciones:ot_detalle', pk=ot.id)
 
-    return render(request, 'operaciones/ot_form.html', {'form': form})
+    equipos_qs = Equipo.objects.filter(activo=True).exclude(estado='BAJA')
+    equipos_contratos_map = {
+        str(eq.id): str(eq.contrato_actual_id or '')
+        for eq in equipos_qs
+    }
+    return render(request, 'operaciones/ot_form.html', {
+        'form': form,
+        'equipos_contratos_json': json.dumps(equipos_contratos_map),
+    })
 
 
 @login_required
@@ -157,7 +170,7 @@ def ot_detalle_view(request, pk):
     # Detalle de OT: gestiona avance técnico e imputación de costos T1-T5 según rol
     ot = get_object_or_404(OrdenTrabajo.objects.select_related('equipo', 'contrato_imputado', 'abierta_por', 'cerrada_por'), pk=pk)
     if request.user.rol == 'operador':
-        if not request.user.contratos.filter(id=ot.contrato_imputado.id).exists():
+        if not ot.contrato_imputado_id or not request.user.contratos.filter(id=ot.contrato_imputado_id).exists():
             raise PermissionDenied("No tiene autorización para consultar OTs de otro contrato.")
 
     puede_gestionar_ot = request.user.rol in ('administracion', 'mantenimiento') or request.user.is_superuser

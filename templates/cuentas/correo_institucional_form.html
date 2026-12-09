@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Correos EMSE | SIGMA EMSE{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card card-sigma p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0">Creador de Correos EMSE</h4>
+        <span class="badge bg-dark">Solo Administración</span>
+      </div>
+      <p class="text-muted small mb-3">
+        Asigne o actualice el correo corporativo <strong>@emse.cl</strong> de un usuario para habilitar sus alertas operativas y recuperación de acceso.
+      </p>
+
+      <form method="post">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label for="{{ form.usuario.id_for_label }}" class="form-label fw-semibold">{{ form.usuario.label }}</label>
+          {{ form.usuario }}
+          {% if form.usuario.errors %}<div class="text-danger small">{{ form.usuario.errors }}</div>{% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.alias_correo.id_for_label }}" class="form-label fw-semibold">{{ form.alias_correo.label }}</label>
+          <div class="input-group">
+            {{ form.alias_correo }}
+            <span class="input-group-text fw-semibold">@emse.cl</span>
+          </div>
+          <div class="form-text">Vista previa: <strong id="preview-correo">-@emse.cl</strong></div>
+          {% if form.alias_correo.errors %}<div class="text-danger small">{{ form.alias_correo.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-check mb-2">
+          {{ form.correo_institucional_activo }}
+          <label class="form-check-label" for="{{ form.correo_institucional_activo.id_for_label }}">
+            {{ form.correo_institucional_activo.label }}
+          </label>
+        </div>
+
+        <div class="form-check mb-4">
+          {{ form.enviar_bienvenida }}
+          <label class="form-check-label" for="{{ form.enviar_bienvenida.id_for_label }}">
+            {{ form.enviar_bienvenida.label }}
+          </label>
+        </div>
+
+        <div class="d-flex justify-content-between">
+          <a href="{% url 'cuentas:lista_usuarios' %}" class="btn btn-outline-secondary">Volver</a>
+          <button type="submit" class="btn btn-dark">Guardar Correo EMSE</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const sugerencias = {{ sugerencias_json|default:"{}"|safe }};
+    const usuarioSelect = document.getElementById('{{ form.usuario.id_for_label }}');
+    const aliasInput = document.getElementById('{{ form.alias_correo.id_for_label }}');
+    const activoCheck = document.getElementById('{{ form.correo_institucional_activo.id_for_label }}');
+    const previewSpan = document.getElementById('preview-correo');
+
+    function actualizarPreview() {
+      const val = (aliasInput.value || '').trim().toLowerCase();
+      previewSpan.textContent = (val || 'alias') + '@emse.cl';
+    }
+
+    if (usuarioSelect) {
+      usuarioSelect.addEventListener('change', function () {
+        const data = sugerencias[this.value];
+        if (data) {
+          aliasInput.value = data.alias || '';
+          if (activoCheck) activoCheck.checked = Boolean(data.activo);
+        }
+        actualizarPreview();
+      });
+    }
+
+    if (aliasInput) {
+      aliasInput.addEventListener('input', actualizarPreview);
+      actualizarPreview();
+    }
+  });
+</script>
+{% endblock %}

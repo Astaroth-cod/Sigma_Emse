@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 {% load humanize %}
 {% block title %}Órdenes de Trabajo | SIGMA EMSE{% endblock %}
@@ -35,7 +34,13 @@
         <tr>
           <td class="code-mono">{{ ot.numero }}</td>
           <td>{{ ot.equipo.codigo_interno }} ({{ ot.equipo.patente }})</td>
-          <td>{{ ot.contrato_imputado.codigo }}</td>
+          <td>
+            {% if ot.contrato_imputado %}
+              {{ ot.contrato_imputado.codigo }}
+            {% else %}
+              <span class="badge bg-light text-muted border">Sin contrato (Bodega)</span>
+            {% endif %}
+          </td>
           <td>{{ ot.get_tipo_display }}</td>
           <td><span class="badge {% if ot.estado == 'CERRADA' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ ot.get_estado_display }}</span></td>
           <td>

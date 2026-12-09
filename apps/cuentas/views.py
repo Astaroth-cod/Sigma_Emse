@@ -1,11 +1,14 @@
 # ==============================================================================
 # ARCHIVO: apps/cuentas/views.py
 # PROPÓSITO: Controladores de acceso (login/logout auditados), recuperación y
-# cambio de contraseña (Evento 8) y administración de usuarios (solo Admin).
+# cambio de contraseña (Evento 8), administración de usuarios (solo Admin) y
+# creador/gestor de correos institucionales @emse.cl con control de permisos.
 # ==============================================================================
+import json
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.shortcuts import render, redirect, get_object_or_404
 
@@ -16,8 +19,10 @@ from apps.cuentas.forms import (
     LoginForm,
     UsuarioCrearForm,
     UsuarioEditarForm,
+    CorreoInstitucionalForm,
     CambiarPasswordForm,
     RecuperarPasswordForm,
+    normalizar_alias_correo,
 )
 from apps.cuentas.models import Usuario
 from apps.notificaciones.services import NotificacionService
@@ -127,6 +132,7 @@ def perfil_view(request):
 
     return render(request, 'cuentas/perfil.html', {'form': form})
 
+
 def _queryset_usuarios_visibles(user_actual):
     # Oculta el superusuario master ante cualquier usuario que no sea superusuario
     qs = Usuario.objects.prefetch_related('contratos').all()
@@ -135,6 +141,7 @@ def _queryset_usuarios_visibles(user_actual):
             Q(is_superuser=True) | Q(username__iexact='master') | Q(first_name__iexact='master')
         )
     return qs
+
 
 @login_required
 @rol_requerido('administracion')
@@ -205,4 +212,81 @@ def editar_usuario_view(request, pk):
         'titulo': f"Editar Usuario: {usuario.nombre_completo}",
         'es_edicion': True,
         'usuario_obj': usuario,
+    })
+
+
+@login_required
+@rol_requerido('administracion')
+def crear_correo_institucional_view(request):
+    # Control estricto de permisos: solo Administración o Superusuario puede gestionar casillas @emse.cl
+    if not request.user.puede_gestionar_correos:
+        raise PermissionDenied("No tiene permisos para crear o administrar correos institucionales.")
+
+    usuarios_visibles = _queryset_usuarios_visibles(request.user).filter(is_active=True)
+    initial = {}
+    usuario_id = request.GET.get('usuario')
+    if usuario_id:
+        u_pre = usuarios_visibles.filter(pk=usuario_id).first()
+        if u_pre:
+            initial['usuario'] = u_pre
+            initial['correo_institucional_activo'] = u_pre.correo_institucional_activo
+            if u_pre.email and '@' in u_pre.email:
+                initial['alias_correo'] = u_pre.email.split('@', 1)[0]
+            else:
+                base_alias = f"{u_pre.first_name[:1]}.{u_pre.last_name}" if u_pre.first_name and u_pre.last_name else u_pre.username
+                initial['alias_correo'] = normalizar_alias_correo(base_alias)
+
+    form = CorreoInstitucionalForm(request.POST or None, initial=initial)
+    form.fields['usuario'].queryset = usuarios_visibles
+
+    if request.method == 'POST' and form.is_valid():
+        usuario_dest = form.cleaned_data['usuario']
+        correo_nuevo = form.cleaned_data['correo_generado']
+        activo = form.cleaned_data['correo_institucional_activo']
+        correo_previo = usuario_dest.email or 'Sin correo institucional'
+
+        usuario_dest.email = correo_nuevo
+        usuario_dest.correo_institucional_activo = activo
+        usuario_dest.save(update_fields=['email', 'correo_institucional_activo'])
+
+        AuditoriaLog.objects.create(
+            usuario=request.user,
+            nombre_usuario=request.user.username,
+            ip_origen=get_current_ip(),
+            entidad='Usuario',
+            entidad_id=str(usuario_dest.id),
+            accion='GESTIONAR_CORREO_INSTITUCIONAL',
+            valor_previo=correo_previo,
+            valor_nuevo=f"{correo_nuevo} (Habilitado: {'Sí' if activo else 'No'})",
+        )
+
+        if form.cleaned_data.get('enviar_bienvenida') and activo:
+            NotificacionService.evento_8_seguridad_cuenta(
+                usuario=usuario_dest,
+                tipo_evento='Habilitación de Correo Institucional @emse.cl',
+                detalle=f"Su casilla corporativa {correo_nuevo} ha sido configurada y habilitada por Administración.",
+            )
+
+        messages.success(
+            request,
+            f"Correo institucional '{correo_nuevo}' asignado a {usuario_dest.nombre_completo}."
+        )
+        return redirect('cuentas:lista_usuarios')
+
+    sugerencias_map = {}
+    for u in usuarios_visibles:
+        if u.email and '@' in u.email:
+            alias_sug = u.email.split('@', 1)[0]
+        else:
+            base = f"{u.first_name[:1]}.{u.last_name}" if u.first_name and u.last_name else u.username
+            alias_sug = normalizar_alias_correo(base)
+        sugerencias_map[str(u.id)] = {
+            'alias': alias_sug,
+            'activo': u.correo_institucional_activo,
+        }
+
+    return render(request, 'cuentas/correo_institucional_form.html', {
+        'form': form,
+        'usuarios': usuarios_visibles,
+        'sugerencias_json': json.dumps(sugerencias_map),
     })

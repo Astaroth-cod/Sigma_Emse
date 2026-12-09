@@ -1,8 +1,8 @@
 # ==============================================================================
 # ARCHIVO: apps/notificaciones/services.py
 # PROPÓSITO: Servicio centralizado que construye, guarda en el Buzón Visual y
-# envía los 8 eventos de notificación por correo de EMSE S.A., respetando
-# el aislamiento por contrato (RN-01) y confidencialidad de costos (RN-05).
+# envía los 8 eventos de notificación + correos manuales entre áreas de EMSE S.A.,
+# respetando aislamiento por contrato (RN-01) y confidencialidad de costos (RN-05).
 # ==============================================================================
 from django.conf import settings
 from django.core.mail import send_mail
@@ -14,9 +14,13 @@ from apps.cuentas.models import Usuario
 class NotificacionService:
     @staticmethod
     def _correos_por_roles(roles: list[str], contrato=None) -> list[str]:
-        # Obtiene correos de usuarios activos según los roles destinatarios;
+        # Obtiene correos activos de usuarios según los roles destinatarios;
         # si incluye 'operador', filtra únicamente operadores asignados a ese contrato.
-        qs = Usuario.objects.filter(is_active=True, rol__in=roles).exclude(email='')
+        qs = Usuario.objects.filter(
+            is_active=True,
+            correo_institucional_activo=True,
+            rol__in=roles,
+        ).exclude(email='')
         if contrato is not None and 'operador' in roles:
             ops = qs.filter(rol='operador', contratos=contrato)
             otros = qs.exclude(rol='operador')
@@ -74,6 +78,43 @@ class NotificacionService:
             )
         except Exception:
             pass
+
+    @classmethod
+    def enviar_correo_manual(
+        cls,
+        remitente,
+        destinatarios_usuarios,
+        asunto: str,
+        mensaje: str,
+        contiene_costos: bool = False,
+    ) -> list[str]:
+        destinatarios = sorted({
+            u.email.strip().lower()
+            for u in destinatarios_usuarios
+            if u.email and u.correo_institucional_activo and u.is_active
+        })
+        if not destinatarios:
+            return []
+
+        roles_dest = sorted({u.get_rol_display() for u in destinatarios_usuarios})
+        remitente_correo = remitente.email or f"{remitente.username}@emse.cl"
+        asunto_completo = f"[SIGMA EMSE] {asunto.strip()}"
+        cuerpo_completo = (
+            f"De: {remitente.nombre_completo} ({remitente.get_rol_display()} · {remitente_correo})\n"
+            f"{'─' * 45}\n"
+            f"{mensaje.strip()}"
+        )
+
+        cls._registrar_y_enviar(
+            evento='EV0_CORREO_MANUAL',
+            destinatarios=destinatarios,
+            rol_destinatario=' / '.join(roles_dest),
+            asunto=asunto_completo,
+            cuerpo_texto=cuerpo_completo,
+            enlace_accion='',
+            contiene_costos=contiene_costos,
+        )
+        return destinatarios
 
     @classmethod
     def evento_1_umbral_preventivo(cls, equipo, pauta):
@@ -197,7 +238,7 @@ class NotificacionService:
         cuerpo_financiero = (
             f"La Orden de Trabajo {ot.numero} ha sido cerrada satisfactoriamente.\n"
             f"• Equipo: {ot.equipo.codigo_interno} ({ot.equipo.patente})\n"
-            f"• Contrato imputado: {ot.contrato_imputado}\n"
+            f"• Contrato imputado: {ot.contrato_imputado or 'Sin contrato (Bodega)'}\n"
             f"• Estado actual del equipo: {ot.equipo.get_estado_display()}\n"
             f"• Costo total imputado: ${costo:,.0f} CLP"
         )
@@ -217,7 +258,7 @@ class NotificacionService:
         cuerpo_bodega = (
             f"La Orden de Trabajo {ot.numero} ha sido cerrada en taller.\n"
             f"• Equipo: {ot.equipo.codigo_interno} ({ot.equipo.patente})\n"
-            f"• Contrato asociado: {ot.contrato_imputado}\n"
+            f"• Contrato asociado: {ot.contrato_imputado or 'Sin contrato (Bodega)'}\n"
             f"• Estado operativo del equipo: {ot.equipo.get_estado_display()}\n"
             f"• Acción requerida: Cerrar despachos y regularizar stock de repuestos/insumos asociados a la OT."
         )
